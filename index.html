@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#163A63">
+<title>Blue Mosque AR Visitor Guide</title>
+<meta name="description" content="WebAR prototype for Sultan Salahuddin Abdul Aziz Shah Mosque, Shah Alam. CBDE3103 Immersive Technology, Open University Malaysia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "mindar-image-three": "https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-three.prod.js"
+  }
+}
+</script>
+<style>
+:root {
+  --deep: #163A63;
+  --deep-2: #0E2846;
+  --pale: #E8F1F8;
+  --pale-2: #C9DCEC;
+  --white: #FFFFFF;
+  --gold: #A9853C;
+  --muted: #3E5A7A;
+  --line: #B9CDE0;
+  --radius: 16px;
+  --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--deep); color: var(--deep); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+body { overflow: hidden; }
+button { font: inherit; color: inherit; }
+a { color: var(--deep); }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+#stage, #ar, #viewer { position: fixed; inset: 0; }
+#ar { background: #0b1a2c; overflow: hidden; }
+#viewer { background: linear-gradient(180deg, #F3F8FC 0%, var(--pale) 60%, #D6E5F2 100%); touch-action: none; }
+
+/* ---------- Welcome ---------- */
+#welcome { position: fixed; inset: 0; overflow-y: auto; background: var(--white); z-index: 5; }
+.welcome-inner { max-width: 520px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); gap: 18px; }
+.hero { border-radius: 24px; background: var(--pale); overflow: hidden; }
+.hero svg { display: block; width: 100%; height: auto; }
+.title-block h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.01em; }
+.title-block p { margin: 6px 0 0; font-size: 16px; line-height: 1.4; color: var(--muted); font-weight: 500; }
+.label { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 14px; background: var(--pale); }
+.seg button { min-height: 48px; border-radius: 10px; border: 2px solid transparent; background: transparent; font-weight: 600; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.seg button[aria-pressed="true"] { background: var(--deep); color: var(--white); border-color: var(--gold); }
+.card { border-radius: var(--radius); border: 1.5px solid var(--line); padding: 16px; }
+.card h2 { margin: 0 0 10px; font-size: 17px; }
+.card ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.card li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; font-size: 15px; line-height: 1.45; }
+.card li svg { margin-top: 1px; }
+.btn { min-height: 52px; width: 100%; border-radius: 14px; border: 2px solid var(--deep); background: var(--white); font-weight: 700; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; padding: 0 16px; }
+.btn.primary { background: var(--deep); color: var(--white); }
+.btn.quiet { border-color: var(--line); font-weight: 600; }
+.btn.small { min-height: 48px; font-size: 15px; width: auto; }
+.note { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 0; }
+.linkbtn { background: none; border: 0; padding: 12px 4px; font-weight: 700; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 48px; }
+.credit { font-size: 12px; color: var(--muted); text-align: center; margin-top: auto; padding-top: 8px; line-height: 1.5; }
+.pattern { height: 14px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M14 1 L17 4 L21 4 L21 8 L24 11 L21 14 M14 1 L11 4 L7 4 L7 8 L4 11 L7 14' fill='none' stroke='%23A9853C' stroke-width='1.4'/%3E%3C/svg%3E"); opacity: 0.9; }
+
+/* ---------- HUD over AR / viewer ---------- */
+#hud { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+.topbar { position: absolute; top: 0; left: 0; right: 0; padding: max(12px, env(safe-area-inset-top)) 12px 10px; display: flex; align-items: center; gap: 10px; background: linear-gradient(180deg, rgba(14,40,70,0.55), rgba(14,40,70,0)); }
+.on-viewer .topbar { background: none; }
+.icon-btn { flex: none; width: 48px; height: 48px; border-radius: 24px; border: 0; background: var(--white); display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 2px 8px rgba(14,40,70,0.18); }
+.tb-title { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--white); text-shadow: 0 1px 3px rgba(0,0,0,0.4); }
+.on-viewer .tb-title { color: var(--deep); text-shadow: none; }
+.tb-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-title strong { font-size: 16px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tb-title span { font-size: 13px; opacity: 0.92; }
+.sim { flex: none; padding: 5px 8px; border-radius: 8px; background: var(--deep); color: var(--white); font-size: 11px; font-weight: 800; letter-spacing: 0.06em; border: 2px solid var(--gold); }
+.chip { flex: none; min-width: 48px; height: 48px; border-radius: 24px; border: 0; background: var(--white); font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 2px 8px rgba(14,40,70,0.18); }
+
+.frame { position: absolute; left: 50%; top: 42%; width: min(62vw, 300px); aspect-ratio: 1 / 1.414; transform: translate(-50%, -50%); pointer-events: none; }
+.frame i { position: absolute; width: 38px; height: 38px; border: 5px solid var(--white); }
+.frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
+.frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
+.frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
+.frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
+.frame.pulse { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: translate(-50%, -50%) scale(1.03); opacity: 0.75; } }
+
+.pill { position: absolute; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 64px); transform: translateX(-50%); padding: 8px 14px; border-radius: 999px; background: var(--white); font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; white-space: nowrap; box-shadow: 0 2px 10px rgba(14,40,70,0.2); }
+.pill .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--gold); }
+.pill.ok .dot { background: #2E8B57; }
+.hint { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(12px, env(safe-area-inset-top)) + 112px); padding: 6px 12px; border-radius: 10px; background: rgba(14,40,70,0.78); color: var(--white); font-size: 13px; font-weight: 600; white-space: nowrap; display: flex; gap: 6px; align-items: center; }
+.on-viewer .hint { background: rgba(255,255,255,0.9); color: var(--deep); }
+
+.caption { position: absolute; left: 50%; transform: translateX(-50%); top: calc(max(12px, env(safe-area-inset-top)) + 70px); max-width: min(92vw, 480px); padding: 8px 14px; border-radius: 10px; background: rgba(14,40,70,0.88); color: var(--white); font-size: 15px; font-weight: 600; line-height: 1.35; text-align: center; }
+
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 520px; max-height: 50vh; overflow-y: auto; background: var(--white); border-radius: 24px 24px 0 0; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); box-shadow: 0 -6px 24px rgba(14,40,70,0.2); overscroll-behavior: contain; }
+.grab { display: flex; justify-content: center; align-items: center; width: 100%; height: 28px; border: 0; background: none; cursor: pointer; }
+.grab span { width: 44px; height: 5px; border-radius: 3px; background: var(--line); }
+.sheet.collapsed .panel-body { display: none; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.panel-head h2 { margin: 0; font-size: 19px; line-height: 1.25; }
+.panel-body { display: flex; flex-direction: column; gap: 12px; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: s; }
+.steps li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; font-size: 15px; line-height: 1.4; align-items: start; }
+.steps li::before { counter-increment: s; content: counter(s); width: 28px; height: 28px; border-radius: 14px; background: var(--pale); font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row.split > * { flex: 1; }
+
+.module { width: 100%; text-align: left; border-radius: var(--radius); border: 2px solid var(--line); background: var(--white); padding: 14px; display: grid; grid-template-columns: 52px 1fr 24px; gap: 12px; align-items: center; cursor: pointer; min-height: 76px; }
+.module:first-of-type { border-color: var(--gold); }
+.module .ic { width: 52px; height: 52px; border-radius: 14px; background: var(--pale); display: flex; align-items: center; justify-content: center; }
+.module strong { display: block; font-size: 16px; }
+.module span { display: block; font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-weight: 600; font-size: 15px; cursor: pointer; }
+.switch input { appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--line); position: relative; cursor: pointer; flex: none; margin: 0; transition: background .2s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: var(--white); transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.switch input:checked { background: var(--deep); }
+.switch input:checked::after { transform: translateX(20px); }
+
+.points { display: flex; gap: 8px; flex-wrap: wrap; }
+.points button { min-height: 44px; padding: 0 12px 0 6px; border-radius: 22px; border: 2px solid var(--line); background: var(--white); font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.points button b { width: 30px; height: 30px; border-radius: 15px; background: var(--deep); color: var(--white); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.points button[aria-pressed="true"] { border-color: var(--gold); background: var(--pale); }
+.info { border-radius: 14px; background: var(--pale); padding: 12px 14px; font-size: 15px; line-height: 1.45; }
+.info strong { display: block; margin-bottom: 2px; }
+.controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ctl { min-height: 56px; border-radius: 14px; border: 2px solid var(--line); background: var(--white); font-size: 12px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 4px; }
+.ctl.main { background: var(--deep); color: var(--white); border-color: var(--deep); }
+.ctl[aria-pressed="true"] { border-color: var(--gold); background: var(--pale); }
+.small-note { font-size: 13px; color: var(--muted); line-height: 1.45; margin: 0; }
+
+.topic-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.term { margin: 2px 0 0; font-size: 21px; line-height: 1.2; font-weight: 800; }
+.term-en { margin: 2px 0 0; font-size: 15px; color: var(--muted); font-weight: 600; }
+.progress { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; }
+.progress span { height: 6px; border-radius: 3px; background: var(--pale-2); }
+.progress span.done { background: var(--deep); }
+.progress span.now { background: var(--gold); }
+.cycle { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: var(--pale); white-space: nowrap; }
+
+/* Lost tracking */
+.overlay { position: absolute; inset: 0; background: rgba(14,40,70,0.55); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+.overlay .box { width: 100%; max-width: 480px; background: var(--white); border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: env(safe-area-inset-bottom); }
+.overlay h2 { margin: 0; font-size: 20px; }
+.overlay p { margin: 0; font-size: 15px; line-height: 1.45; }
+
+/* Dialogs */
+dialog { border: 0; padding: 0; border-radius: 22px; width: min(92vw, 480px); max-height: 84vh; color: var(--deep); font-family: var(--font); }
+dialog::backdrop { background: rgba(14,40,70,0.55); }
+.dlg { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.dlg h2 { margin: 0; font-size: 20px; }
+.dlg p, .dlg li { font-size: 15px; line-height: 1.5; margin: 0; }
+.dlg ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.topics { list-style: none; padding: 0 !important; display: grid; gap: 8px !important; }
+.topics button { width: 100%; text-align: left; min-height: 56px; border-radius: 14px; border: 2px solid var(--line); background: var(--white); display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; }
+.topics button b { width: 34px; height: 34px; border-radius: 17px; background: var(--pale); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.topics button[aria-current="true"] { border-color: var(--gold); }
+.topics button[aria-current="true"] b { background: var(--deep); color: var(--white); box-shadow: 0 0 0 3px var(--gold); }
+.topics strong { display: block; font-size: 15px; }
+.topics span { display: block; font-size: 13px; color: var(--muted); }
+
+.toast { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 20; background: var(--white); color: var(--deep); padding: 16px 20px; border-radius: 16px; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,0.25); display: flex; gap: 12px; align-items: center; }
+.spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--pale-2); border-top-color: var(--deep); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .frame.pulse, .spinner { animation: none; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="ar" hidden></div>
+  <div id="viewer" hidden></div>
+</div>
+
+<!-- Screen 1: Welcome and etiquette -->
+<section id="welcome" aria-labelledby="appTitle">
+  <div class="welcome-inner">
+    <div class="hero">
+      <svg viewBox="0 0 480 250" role="img" aria-labelledby="heroAlt">
+        <title id="heroAlt">Illustration of the Blue Mosque with its blue dome and four minarets</title>
+        <defs>
+          <linearGradient id="dome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B7FC0"/><stop offset="1" stop-color="#1D4F86"/></linearGradient>
+        </defs>
+        <circle cx="400" cy="56" r="22" fill="#FFFFFF" opacity="0.8"/>
+        <rect x="0" y="214" width="480" height="36" fill="#C9DCEC"/>
+        <g fill="#C9DCEC"><rect x="120" y="70" width="8" height="146"/><polygon points="120,70 124,44 128,70"/><rect x="352" y="70" width="8" height="146"/><polygon points="352,70 356,44 360,70"/></g>
+        <g fill="#163A63">
+          <rect x="84" y="56" width="11" height="160"/><polygon points="84,56 89.5,20 95,56"/><rect x="79" y="112" width="21" height="6"/><rect x="79" y="80" width="21" height="6"/>
+          <rect x="385" y="56" width="11" height="160"/><polygon points="385,56 390.5,20 396,56"/><rect x="380" y="112" width="21" height="6"/><rect x="380" y="80" width="21" height="6"/>
+        </g>
+        <line x1="240" y1="58" x2="240" y2="30" stroke="#A9853C" stroke-width="3"/><circle cx="240" cy="28" r="4" fill="#A9853C"/>
+        <path d="M168 150 C168 92 200 62 240 58 C280 62 312 92 312 150 Z" fill="url(#dome)"/>
+        <path d="M184 150 C186 104 208 76 240 70" fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.35"/>
+        <rect x="160" y="146" width="160" height="14" fill="#163A63"/>
+        <rect x="136" y="160" width="208" height="56" fill="#FFFFFF" stroke="#163A63" stroke-width="2"/>
+        <path d="M228 216 V188 a12 12 0 0 1 24 0 V216 Z" fill="#163A63"/>
+        <g fill="#C9DCEC" stroke="#163A63" stroke-width="1.2"><path d="M156 206 V182 a7 7 0 0 1 14 0 V206 Z"/><path d="M184 206 V182 a7 7 0 0 1 14 0 V206 Z"/><path d="M282 206 V182 a7 7 0 0 1 14 0 V206 Z"/><path d="M310 206 V182 a7 7 0 0 1 14 0 V206 Z"/></g>
+      </svg>
+      <div class="pattern" aria-hidden="true"></div>
+    </div>
+
+    <div class="title-block">
+      <h1 id="appTitle" data-t="appTitle"></h1>
+      <p data-t="official"></p>
+    </div>
+
+    <div>
+      <p class="label" id="langLabel" data-t="langLabel"></p>
+      <div class="seg" role="group" aria-labelledby="langLabel">
+        <button type="button" data-lang="en">English</button>
+        <button type="button" data-lang="ms">Bahasa Melayu</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 data-t="etqTitle"></h2>
+      <ul>
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg><span data-t="etq1"></span></li>
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/></svg><span data-t="etq2"></span></li>
+        <li><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v12H3zM3 3l18 18"/></svg><span data-t="etq3"></span></li>
+      </ul>
+    </div>
+
+    <div style="display:grid;gap:10px">
+      <button type="button" class="btn primary" id="btnStart"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M12 7l4 2.5v5L12 17l-4-2.5v-5z"/></svg><span data-t="startAR"></span></button>
+      <button type="button" class="btn" id="btnNoCam"><span data-t="noCam"></span></button>
+      <p class="note" data-t="camNote"></p>
+    </div>
+
+    <div class="row" style="justify-content:space-between">
+      <button type="button" class="linkbtn" data-open="dInfo" data-t="visitorInfo"></button>
+      <button type="button" class="linkbtn" data-open="dHelp" data-t="noBrochure"></button>
+    </div>
+
+    <p class="credit" data-t="credit"></p>
+  </div>
+</section>
+
+<!-- Screens 2 to 6 share one heads-up display over the AR camera or the model viewer -->
+<div id="hud" hidden>
+  <header class="topbar">
+    <button type="button" class="icon-btn" id="btnBack" data-t-label="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="tb-title"><strong id="tbTitle"></strong><span id="tbSub"></span></div>
+    <span class="sim" id="simBadge" data-t="simulation"></span>
+    <button type="button" class="chip" id="btnLang" data-t-label="langLabel">EN</button>
+  </header>
+
+  <div class="frame pulse" id="scanFrame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="pill" id="pill" role="status" aria-live="polite"><span class="dot"></span><span id="pillText"></span></div>
+  <div class="hint" id="hint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg><span id="hintText"></span></div>
+  <div class="caption" id="caption" aria-live="polite"></div>
+
+  <section class="sheet" id="sheet" aria-live="polite">
+    <button type="button" class="grab" id="grab" data-t-label="toggleSheet"><span></span></button>
+
+    <!-- Screen 2: Scan -->
+    <div id="pScan">
+      <div class="panel-head"><h2 data-t="scanTitle"></h2></div>
+      <div class="panel-body">
+        <ol class="steps"><li data-t="scan1"></li><li data-t="scan2"></li><li data-t="scan3"></li></ol>
+        <p class="small-note" data-t="camNote"></p>
+        <div class="row split">
+          <button type="button" class="btn quiet small" data-open="dHelp" data-t="trouble"></button>
+          <button type="button" class="btn small" id="btnScanNoCam" data-t="noCam"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 3: Module selector -->
+    <div id="pSelect">
+      <div class="panel-head"><h2 data-t="chooseModule"></h2></div>
+      <div class="panel-body">
+        <button type="button" class="module" data-module="hall">
+          <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V11l9-6 9 6v10zM9 21v-5a3 3 0 0 1 6 0v5"/></svg></span>
+          <span><strong data-t="modHall"></strong><span data-t="modHallSub"></span></span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button type="button" class="module" data-module="rukun">
+          <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4.5" r="2"/><path d="M12 7v7M8 10h8M12 14l-3 7M12 14l3 7"/></svg></span>
+          <span><strong data-t="modRukun"></strong><span data-t="modRukunSub"></span></span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#163A63" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <div class="row" style="justify-content:space-between">
+          <button type="button" class="linkbtn" id="btnToViewer" data-t="openViewer"></button>
+          <button type="button" class="linkbtn" data-open="dInfo" data-t="visitorInfo"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 4: Inside the Prayer Hall -->
+    <div id="pHall">
+      <div class="panel-head"><h2 data-t="modHall"></h2></div>
+      <div class="panel-body">
+        <div class="seg" role="group" data-t-label="scenario">
+          <button type="button" data-scn="cong" data-t="scCong"></button>
+          <button type="button" data-scn="quiet" data-t="scQuiet"></button>
+        </div>
+        <p class="small-note" id="scnDesc" style="font-size:15px;color:var(--deep)"></p>
+        <label class="switch"><span data-t="reveal"></span><input type="checkbox" id="chkReveal" checked></label>
+        <div>
+          <p class="label" data-t="pointsLabel"></p>
+          <div class="points" id="points"></div>
+        </div>
+        <div class="info" id="pointInfo"></div>
+        <div class="controls">
+          <button type="button" class="ctl main" id="hallPlay"></button>
+          <button type="button" class="ctl" id="hallReplay"></button>
+          <button type="button" class="ctl" data-toggle="cc"></button>
+          <button type="button" class="ctl" data-toggle="sound"></button>
+        </div>
+        <p class="small-note" data-t="staged"></p>
+      </div>
+    </div>
+
+    <!-- Screens 5 and 6: 13 Rukun Solat -->
+    <div id="pRukun">
+      <div class="panel-head">
+        <span class="topic-tag" id="topicTag"></span>
+        <span class="cycle" id="cycle"></span>
+      </div>
+      <div class="panel-body">
+        <div>
+          <p class="term" id="term"></p>
+          <p class="term-en" id="termEn"></p>
+        </div>
+        <div class="progress" id="progress" role="progressbar" aria-valuemin="1" aria-valuemax="13"></div>
+        <div class="info" id="topicInfo"></div>
+        <div class="controls">
+          <button type="button" class="ctl" id="rkPrev"></button>
+          <button type="button" class="ctl main" id="rkPlay"></button>
+          <button type="button" class="ctl" id="rkNext"></button>
+          <button type="button" class="ctl" data-toggle="sound"></button>
+        </div>
+        <div class="row split">
+          <button type="button" class="btn quiet small" data-open="dIndex" data-t="allTopics"></button>
+          <button type="button" class="btn small" id="rkFull" data-t="playFull"></button>
+        </div>
+        <p class="small-note" data-t="source"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recovery: tracking lost -->
+  <div class="overlay" id="lost" role="alertdialog" aria-labelledby="lostTitle" hidden>
+    <div class="box">
+      <span class="topic-tag"><span style="width:10px;height:10px;border-radius:5px;background:var(--gold);display:inline-block"></span><span data-t="paused"></span></span>
+      <h2 id="lostTitle" data-t="lostTitle"></h2>
+      <p data-t="lostBody"></p>
+      <button type="button" class="btn primary" id="btnRescan" data-t="rescan"></button>
+      <button type="button" class="btn" id="btnContinue" data-t="continueViewer"></button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dInfo">
+  <div class="dlg">
+    <h2 data-t="visitorInfo"></h2>
+    <p data-t="infoBody"></p>
+    <p data-t="infoAccess"></p>
+    <p class="small-note" data-t="source"></p>
+    <p class="small-note" data-t="credit"></p>
+    <form method="dialog"><button class="btn primary" data-t="close"></button></form>
+  </div>
+</dialog>
+
+<dialog id="dHelp">
+  <div class="dlg">
+    <h2 data-t="helpTitle"></h2>
+    <ul><li data-t="tip1"></li><li data-t="tip2"></li><li data-t="tip3"></li><li data-t="tip4"></li></ul>
+    <p data-t="noBrochureBody"></p>
+    <div class="row split">
+      <a class="btn small" href="assets/cover.png" target="_blank" rel="noopener" data-t="openCover"></a>
+      <a class="btn quiet small" href="brochure.html" target="_blank" rel="noopener" data-t="printBrochure"></a>
+    </div>
+    <form method="dialog"><button class="btn primary" data-t="close"></button></form>
+  </div>
+</dialog>
+
+<dialog id="dIndex">
+  <div class="dlg">
+    <h2 data-t="allTopics"></h2>
+    <p data-t="indexIntro"></p>
+    <ul class="topics" id="topicList"></ul>
+    <p class="small-note" data-t="prepNote"></p>
+    <form method="dialog"><button class="btn primary" data-t="close"></button></form>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" hidden><span class="spinner"></span><span id="toastText"></span></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

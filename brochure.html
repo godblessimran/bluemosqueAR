@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blue Mosque AR Brochure</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root { --deep: #163A63; --pale: #E8F1F8; --gold: #A9853C; --muted: #3E5A7A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--deep); background: #D6E5F2; }
+  .tools { max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tools input { flex: 1; min-width: 260px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 2px solid #B9CDE0; font: inherit; }
+  .tools button { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--deep); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .tools p { width: 100%; margin: 0; font-size: 14px; color: var(--muted); }
+  .page { width: 148mm; height: 210mm; margin: 0 auto 16px; background: #fff; overflow: hidden; position: relative; box-shadow: 0 4px 20px rgba(0,0,0,.15); }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .inside { padding: 10mm 11mm; display: flex; flex-direction: column; gap: 4mm; }
+  .inside h1 { margin: 0; font-size: 22pt; line-height: 1.1; }
+  .inside h2 { margin: 0 0 2mm; font-size: 12pt; }
+  .inside p, .inside li { font-size: 10pt; line-height: 1.45; margin: 0; }
+  .inside ol { margin: 0; padding-left: 5mm; display: grid; gap: 1.5mm; }
+  .qrbox { display: grid; grid-template-columns: 46mm 1fr; gap: 6mm; align-items: center; padding: 5mm; border-radius: 4mm; background: var(--pale); }
+  #qr svg, #qr img { width: 46mm; height: 46mm; display: block; background: #fff; padding: 2mm; border-radius: 2mm; }
+  .url { font-size: 8pt; word-break: break-all; color: var(--muted); margin-top: 2mm; }
+  .mods { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .mod { border: 0.6mm solid #B9CDE0; border-radius: 3mm; padding: 4mm; }
+  .mod:first-child { border-color: var(--gold); }
+  .band { height: 3mm; background: linear-gradient(90deg, var(--deep) 0 70%, var(--gold) 70% 100%); border-radius: 2mm; }
+  .foot { margin-top: auto; font-size: 8pt; color: var(--muted); }
+  @page { size: A5; margin: 0; }
+  @media print { body { background: #fff; } .tools { display: none; } .page { margin: 0; box-shadow: none; page-break-after: always; } }
+</style>
+</head>
+<body>
+<div class="tools">
+  <input id="url" aria-label="App link for the QR code">
+  <button type="button" id="dl">Download QR code (PNG)</button>
+  <button type="button" onclick="print()">Print brochure (A5)</button>
+  <p>The QR code points to the app on this website automatically. Change the link only if you host the app somewhere else.</p>
+</div>
+
+<section class="page cover"><img src="assets/cover.png" alt="Brochure cover: Blue Mosque AR Visitor Guide"></section>
+
+<section class="page inside">
+  <div class="band"></div>
+  <h1>Explore the Blue Mosque in AR</h1>
+  <p>See the mosque in 3D on this brochure, look inside the prayer hall, and learn the 13 rukun solat at your own pace, from a visitor area and without disturbing worship.</p>
+  <div class="qrbox">
+    <div id="qr"></div>
+    <div>
+      <h2>1 · Scan this QR code</h2>
+      <p>Opens the guide in your phone's browser. No app install and no account needed.</p>
+      <p class="url" id="urlText"></p>
+    </div>
+  </div>
+  <div>
+    <h2>2 · Point your camera at the front cover</h2>
+    <ol>
+      <li>Choose English or Bahasa Melayu and read the visitor etiquette.</li>
+      <li>Tap <b>Start AR</b> and allow the camera. Nothing is recorded.</li>
+      <li>Lay the brochure flat and fit the whole cover in the frame.</li>
+      <li>Walk around the brochure to see every side of the mosque.</li>
+    </ol>
+  </div>
+  <div class="mods">
+    <div class="mod"><h2>Inside the Prayer Hall</h2><p>A cutaway of the hall with the imam, the rows (saf) and the mihrab.</p></div>
+    <div class="mod"><h2>13 Rukun Solat</h2><p>A step-by-step demonstration with captions and optional narration.</p></div>
+  </div>
+  <p><b>No camera?</b> Choose <i>View without camera</i> for the same content in a 3D model viewer.</p>
+  <p class="foot">Prototype for CBDE3103 Immersive Technology. © 2026 Alimran · Open University Malaysia (OUM). Prayer content pending review by a religious adviser. Please ask mosque staff for current visiting information.</p>
+</section>
+
+<script>
+  const input = document.getElementById('url');
+  const appUrl = new URL('./', location.href).href;
+  input.value = new URLSearchParams(location.search).get('url') || appUrl;
+  function draw() {
+    const q = qrcode(0, 'M'); q.addData(input.value.trim()); q.make();
+    document.getElementById('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    document.getElementById('urlText').textContent = input.value.trim();
+  }
+  input.addEventListener('input', draw); draw();
+  document.getElementById('dl').addEventListener('click', () => {
+    const q = qrcode(0, 'M'); q.addData(input.value.trim()); q.make();
+    const n = q.getModuleCount(), cell = 24, pad = cell * 4, size = n * cell + pad * 2;
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#163A63';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(pad + k * cell, pad + r * cell, cell, cell);
+    const a = document.createElement('a'); a.download = 'blue-mosque-ar-qr.png'; a.href = c.toDataURL('image/png'); a.click();
+  });
+</script>
+</body>
+</html>
